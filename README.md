@@ -1,5 +1,9 @@
 # Token Launch Radar — Launch Ledger
 
+[![make.fun · token-radar-01](https://make.fun/badge/token-radar-01.svg)](https://make.fun/bounty/token-radar-01?utm_source=github&utm_medium=readme&utm_campaign=token-radar-01)
+[![rank](https://make.fun/badge/token-radar-01/sunpinger/token-radar/rank.svg)](https://make.fun/bounty/token-radar-01/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=token-radar-01)
+[![reward](https://make.fun/badge/token-radar-01/sunpinger/token-radar/reward.svg)](https://make.fun/bounty/token-radar-01?utm_source=github&utm_medium=readme&utm_campaign=token-radar-01)
+
 A static **launch ledger** for protocols that record no token yet: it ranks every pre-token protocol on
 DefiLlama's snapshot by an **implied launch value**, then hands a reader the concrete steps to farm each one.
 Built for make.fun's *token-radar-01* bounty. Node 22, standard library only, no framework, no network at
