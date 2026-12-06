@@ -19,7 +19,7 @@
   function add(n, c) { if (c === null || c === undefined || c === false || typeof c === 'number') return; if (Array.isArray(c)) { c.forEach(function (x) { add(n, x); }); return; } n.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); }
   function obj(a) { return { rank: a[RK], slug: a[SL], name: a[NM], category: D.catd[a[CT]], tvl_usd: a[TV], change_7d: a[CG], age_days: a[AG], age_est: !!a[AE], if_launch_usd: a[IFL], odds: a[ODDS], implied_value_usd: a[IM], multiple: a[ML], comp_n: a[CN], cat_effect: a[CE], chain: D.chd[a[CH]], net: a[NET], net_hour: a[NH], vd: a[VD], watch: !!a[WT] }; }
   var ROWS = D.rows.map(obj), BY = {}; ROWS.forEach(function (r) { BY[r.slug] = r; });
-  var S = { q: '', cats: {}, source: 'all', verdict: 'all', chain: 'all', disp: 'all', tvl: 0, sort: 'netHour', dir: -1 };
+  var S = { q: '', cats: {}, source: 'all', verdict: 'all', chain: 'all', disp: 'all', tvl: 0, sort: 'implied', dir: -1 };
 
   function parseHash() {
     var raw = decodeURIComponent((location.hash || '').replace(/^#/, '')), out = { view: 'board', slug: null, p: {} }, qs = '';
@@ -28,8 +28,8 @@
     qs.split('&').forEach(function (kv) { if (!kv) return; var p = kv.split('='); out.p[p[0]] = decodeURIComponent((p[1] || '').replace(/\+/g, ' ')); });
     return out;
   }
-  function applyP(p) { S.q = p.q || ''; S.cats = {}; if (p.cat) p.cat.split(',').forEach(function (c) { if (c) S.cats[c] = 1; }); S.source = p.source || 'all'; S.verdict = p.verdict || 'all'; S.chain = p.chain || 'all'; S.disp = p.disp || 'all'; S.tvl = p.tvl ? +p.tvl : 0; S.sort = p.sort || 'netHour'; S.dir = p.dir ? +p.dir : (S.sort === 'rank' || S.sort === 'name' || S.sort === 'cat' ? 1 : -1); }
-  function boardHash() { var ps = []; if (S.q) ps.push('q=' + encodeURIComponent(S.q)); var cs = Object.keys(S.cats); if (cs.length) ps.push('cat=' + encodeURIComponent(cs.join(','))); if (S.source !== 'all') ps.push('source=' + S.source); if (S.verdict !== 'all') ps.push('verdict=' + S.verdict); if (S.chain !== 'all') ps.push('chain=' + encodeURIComponent(S.chain)); if (S.disp !== 'all') ps.push('disp=' + S.disp); if (S.tvl) ps.push('tvl=' + S.tvl); if (S.sort !== 'netHour') ps.push('sort=' + S.sort + (S.dir ? '&dir=' + S.dir : '')); return '#/board' + (ps.length ? '?' + ps.join('&') : ''); }
+  function applyP(p) { S.q = p.q || ''; S.cats = {}; if (p.cat) p.cat.split(',').forEach(function (c) { if (c) S.cats[c] = 1; }); S.source = p.source || 'all'; S.verdict = p.verdict || 'all'; S.chain = p.chain || 'all'; S.disp = p.disp || 'all'; S.tvl = p.tvl ? +p.tvl : 0; S.sort = p.sort || 'implied'; S.dir = p.dir ? +p.dir : (S.sort === 'rank' || S.sort === 'name' || S.sort === 'cat' ? 1 : -1); }
+  function boardHash() { var ps = []; if (S.q) ps.push('q=' + encodeURIComponent(S.q)); var cs = Object.keys(S.cats); if (cs.length) ps.push('cat=' + encodeURIComponent(cs.join(','))); if (S.source !== 'all') ps.push('source=' + S.source); if (S.verdict !== 'all') ps.push('verdict=' + S.verdict); if (S.chain !== 'all') ps.push('chain=' + encodeURIComponent(S.chain)); if (S.disp !== 'all') ps.push('disp=' + S.disp); if (S.tvl) ps.push('tvl=' + S.tvl); if (S.sort !== 'implied') ps.push('sort=' + S.sort + (S.dir ? '&dir=' + S.dir : '')); return '#/board' + (ps.length ? '?' + ps.join('&') : ''); }
   function syncHash() { try { history.replaceState(null, '', boardHash()); } catch (e) {} }
 
   function mast() {
@@ -57,7 +57,7 @@
     else if (key === 'tvl') { x = a.tvl_usd; y = b.tvl_usd; } else if (key === 'chg') { x = a.change_7d || 0; y = b.change_7d || 0; }
     else if (key === 'age') { x = a.age_days || 0; y = b.age_days || 0; } else if (key === 'odds') { x = a.odds; y = b.odds; }
     else if (key === 'ifLaunch') { x = a.if_launch_usd; y = b.if_launch_usd; } else if (key === 'net') { x = a.net; y = b.net; }
-    else if (key === 'netHour') { x = a.net_hour; y = b.net_hour; } else { x = b.implied_value_usd; y = a.implied_value_usd; }
+    else if (key === 'netHour') { x = a.net_hour; y = b.net_hour; } else { x = a.implied_value_usd; y = b.implied_value_usd; }
     return dir * (x - y) || a.rank - b.rank;
   }
   function filtered() {
