@@ -1,8 +1,4 @@
-/* Launch Ledger farm-plan generator — one module, shared by the CLI (main.ts, via require) and the page
-   (as a classic script, window.Farm). Deriving the plan from the same constants in both places is what
-   keeps the page, the screenshot and board.json byte-identical. No protocol names are hardcoded: every
-   number comes from the row (tvl, implied value, age, category, primary chain). UMD so Node and the
-   browser both load it. */
+/* Launch Ledger farm plan — one UMD module shared by the CLI (require) and the page (window.Farm), so board.json, page and screenshot agree. */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.Farm = factory();
@@ -67,15 +63,6 @@
     if (k === 'chain') return 'Bridge ' + cap + ' onto ' + chain + ' and seed real activity in ' + name + '\u2019s native app (node, channels or relaying).';
     return 'Provide ' + cap + ' of stable-heavy liquidity to ' + name + '\u2019s deepest pool on ' + chain + ' and hedge the delta.';
   }
-  function qualify(category, name, hold) {
-    var k = cls(category);
-    if (k === 'curator') return 'Hold at least 90 of the ' + hold + ' days and add a second curated market for tenure.';
-    if (k === 'rwa') return 'Keep through the quarterly window and the transfer-restriction lockup.';
-    if (k === 'lend' || k === 'cdp') return 'Keep the health factor above 1.8 and check it weekly through the hold.';
-    if (k === 'restaking') return 'Note the slashing exposure and the 7-10 day exit queue before you commit.';
-    if (k === 'chain') return 'Keep uptime at or above 99% for the whole ' + hold + '-day hold.';
-    return 'Rebalance about four times across the hold and keep one hedge open on an opposing venue.';
-  }
   function bridgeLine(chain) {
     var c = String(chain || '').toLowerCase();
     if (c === 'solana') return 'Bridge or buy USDC onto Solana (Wormhole/Mayan), about $2';
@@ -85,7 +72,8 @@
     return 'Bridge to ' + chain + ' with Across/Relay or the native bridge';
   }
 
-  // Eight concrete steps, each ending with a cost · time chip the page parses into a suffix.
+  // Six concrete steps, each ending with a cost · time chip the page parses into a suffix. One holding period
+  // (hold) is chosen once and reused in "Maintain position" and the tally, so the two never disagree.
   function plan(row) {
     var tvl = row.tvl_usd || 0;
     var implied = row.implied_value_usd || 1;
@@ -96,19 +84,17 @@
     var retro = retroPct(row.category);
     var pool = Math.round(implied * retro);
     var share = tvl > 0 ? deposit / tvl : 0;
-    var estClaim = Math.round(implied * retro * share);
+    var est = Math.round(implied * retro * share);
     var fees = feesFor(row, deposit, hold);
     var hours = Math.max(3, Math.round(2 + hold / 30));
     var wkGas = Math.round(gasOf(chain) * 2);
     return [
-      'Size the drop: a ' + Math.round(retro * 100) + '% retro pool on a ' + usd(implied) + ' implied launch is about ' + usd(pool) + ' for depositors; a ' + usd(deposit) + ' position is ' + pct(share) + ' of eligible TVL, roughly ' + usd(estClaim) + ' if snapshotted today. (≈ $0 · 30 min)',
-      'Get capital to ' + chain + ': ' + bridgeLine(chain) + '. (≈ ' + usd(gasOf(chain) * 2) + ' · 20 min)',
+      'Scenario — a ' + Math.round(retro * 100) + '% retro pool on a ' + usd(implied) + ' implied launch is about ' + usd(pool) + ' to depositors; a ' + usd(deposit) + ' position is ' + pct(share) + ' of eligible TVL, so est. allocation is ' + usd(est) + '. (≈ $0 · 30 min)',
+      'Get capital there — ' + bridgeLine(chain) + '. (≈ ' + usd(gasOf(chain) * 2) + ' · 20 min)',
       'Enter the position — ' + core(row.category, row.name, chain, deposit) + ' (≈ ' + usd(gasOf(chain) * 2) + ' gas · 25 min)',
-      'Qualify — ' + qualify(row.category, row.name, hold) + ' (≈ $0 · ongoing)',
-      'Hold and maintain — keep the position at least ' + hold + ' days, one qualifying action a week; expected carry offsets the gas. (≈ ' + usd(wkGas) + '/wk · 10 min/wk)',
-      'Monitor — watch ' + row.name + '\u2019s token flag on DefiLlama and its claims page weekly, and claim only from the official link. (≈ $0 · 15 min/wk)',
-      'Exit plan — at TGE claim and sell ~50% into strength (expect -30% dilution in week one), stake or vest the rest; budget ~0.3% exit slippage. (≈ ' + usd(Math.round(deposit * 0.003)) + ' · 1-3 days)',
-      'Tally — capital ' + usd(deposit) + ' (recoverable) · fees ≈ ' + usd(fees) + ' · ≈ ' + hours + 'h active + ' + hold + 'd holding · est. allocation ' + usd(estClaim) + '. (≈ ' + usd(fees) + ' total · ' + hold + ' days)'
+      'Maintain position — keep it for the full ' + hold + '-day holding period with one qualifying action a week; no published eligibility rule is assumed. (≈ ' + usd(wkGas) + '/wk · 10 min/wk)',
+      'Verify & monitor — watch ' + row.name + '\u2019s token flag on DefiLlama and its official claims page weekly, and keep a transaction log. (≈ $0 · 15 min/wk)',
+      'Exit & tally — at TGE claim and sell ~50% into strength (expect -30% dilution in week one), stake or vest the rest, budget ~0.3% slippage. Tally: capital ' + usd(deposit) + ' (recoverable) · fees ≈ ' + usd(fees) + ' · ≈ ' + hours + 'h active + ' + hold + 'd holding · est. allocation ' + usd(est) + '. (≈ ' + usd(fees) + ' · ' + hold + ' days)'
     ];
   }
 

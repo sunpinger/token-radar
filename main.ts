@@ -99,8 +99,8 @@ function dataScript(a: Analysis, snap: import('./lib/model.ts').Snapshot): strin
   const srcIdx: Record<string, number> = { CAT: 0, CHN: 1, GLB: 2 };
   const rows = a.rows.map((r) => [
     r.rank, r.slug, r.name, catIdx.get(r.category ?? 'Uncategorised'), r.tvl_usd, r.change_7d, r.age_days, r.age_est ? 1 : 0,
-    r.implied_value_usd, r.multiple, srcIdx[r.mult_source], r.comp_n, chIdx.get(r.chains.length ? r.chains[0] : ''), wl.has(r.slug) ? 1 : 0,
+    r.implied_value_usd, Math.round(r.multiple * 100) / 100, srcIdx[r.mult_source], r.comp_n, Math.round(r.parent_m * 100) / 100, chIdx.get(r.chains.length ? r.chains[0] : ''), wl.has(r.slug) ? 1 : 0,
   ]);
-  const doc = { v: MODEL_VERSION, as_of: snap.as_of, floor: snap.floor_usd, model: { m_global: a.calib.m_global, n_live: a.calib.n_live }, counts: a.counts, catd, chd, cats: a.calib.chips.map((c) => [c.c, c.m, c.n, c.src]), comps: a.comps, rows };
+  const doc = { v: MODEL_VERSION, as_of: snap.as_of, floor: snap.floor_usd, model: { m_global: a.calib.m_global, n_live: a.calib.n_live }, counts: a.counts, catd, chd, cats: a.calib.chips.map((c) => [c.c, c.m, c.n, c.src, c.raw, c.parent, c.w]), comps: a.comps, rows };
   return `window.RADAR=${JSON.stringify(doc)};/* END data.js */\n`;
 }

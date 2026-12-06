@@ -6,7 +6,7 @@
   var D = window.RADAR, F = window.Farm;
   if (!D) return;
   var app = document.getElementById('app');
-  var RK = 0, SL = 1, NM = 2, CT = 3, TV = 4, CG = 5, AG = 6, AE = 7, IM = 8, ML = 9, MS = 10, CN = 11, CH = 12, WT = 13;
+  var RK = 0, SL = 1, NM = 2, CT = 3, TV = 4, CG = 5, AG = 6, AE = 7, IM = 8, ML = 9, MS = 10, CN = 11, PM = 12, CH = 13, WT = 14;
 
   function usd(n) { if (n === null || n === undefined || !isFinite(n)) return '—'; var a = Math.abs(n); if (a >= 1e12) return '$' + (n / 1e12).toFixed(2) + 'T'; if (a >= 1e9) return '$' + (n / 1e9).toFixed(2) + 'B'; if (a >= 1e6) return '$' + (n / 1e6).toFixed(1) + 'M'; if (a >= 1e3) return '$' + Math.round(n / 1e3) + 'K'; return '$' + Math.round(n); }
   function pct(n) { return n === null || n === undefined ? '—' : (n > 0 ? '+' : '') + n.toFixed(1) + '%'; }
@@ -14,13 +14,13 @@
   function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   function h(t, a) { var n = document.createElement(t); if (a) for (var k in a) { if (!Object.prototype.hasOwnProperty.call(a, k)) continue; var v = a[k]; if (v === null || v === undefined) continue; if (k === 'class') n.className = v; else if (k === 'text') n.textContent = v; else if (k === 'html') n.innerHTML = v; else if (k.slice(0, 2) === 'on') n.addEventListener(k.slice(2), v); else n.setAttribute(k, v); } for (var i = 2; i < arguments.length; i++) add(n, arguments[i]); return n; }
   function add(n, c) { if (c === null || c === undefined || c === false || typeof c === 'number') return; if (Array.isArray(c)) { c.forEach(function (x) { add(n, x); }); return; } n.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); }
-  function obj(a) { return { rank: a[RK], slug: a[SL], name: a[NM], category: D.catd[a[CT]], tvl_usd: a[TV], change_7d: a[CG], age_days: a[AG], age_est: !!a[AE], implied_value_usd: a[IM], multiple: a[ML], mult_source: ['CAT', 'CHN', 'GLB'][a[MS]], comp_n: a[CN], chain: D.chd[a[CH]], watch: !!a[WT] }; }
+  function obj(a) { return { rank: a[RK], slug: a[SL], name: a[NM], category: D.catd[a[CT]], tvl_usd: a[TV], change_7d: a[CG], age_days: a[AG], age_est: !!a[AE], implied_value_usd: a[IM], multiple: a[ML], mult_source: ['CAT', 'CHN', 'GLB'][a[MS]], comp_n: a[CN], parent_m: a[PM], w: a[CN] >= 3 ? 1 : a[CN] > 0 ? a[CN] / (a[CN] + 3) : 0, chain: D.chd[a[CH]], watch: !!a[WT] }; }
   var ROWS = D.rows.map(obj), BY = {}; ROWS.forEach(function (r) { BY[r.slug] = r; });
   var MOMW = 60, PFL = 0.75, PRA = 0.25, PDAYS = 1095;
   function momentum(chg) { return 1 + Math.max(-MOMW, Math.min(MOMW, chg === null ? 0 : chg)) / 300; }
   function patience(age) { return PFL + PRA * (Math.min(age || 0, PDAYS) / PDAYS); }
   function catChip(c) { for (var i = 0; i < D.cats.length; i++) if (D.cats[i][0] === c) return D.cats[i]; return null; }
-  var S = { q: '', cats: {}, source: 'all', mom: 'all', tvl: 0, sort: 'rank', dir: 1 };
+  var S = { q: '', cats: {}, source: 'all', mom: 'all', tvl: 0, sort: 'imp', dir: -1 };
 
   function parseHash() {
     var raw = decodeURIComponent((location.hash || '').replace(/^#/, '')), out = { view: 'board', slug: null, p: {} }, qs = '';
@@ -29,8 +29,8 @@
     qs.split('&').forEach(function (kv) { if (!kv) return; var p = kv.split('='); out.p[p[0]] = decodeURIComponent((p[1] || '').replace(/\+/g, ' ')); });
     return out;
   }
-  function applyP(p) { S.q = p.q || ''; S.cats = {}; if (p.cat) p.cat.split(',').forEach(function (c) { if (c) S.cats[c] = 1; }); S.source = p.source || 'all'; S.mom = p.mom || 'all'; S.tvl = p.tvl ? +p.tvl : 0; S.sort = p.sort || 'rank'; S.dir = p.dir ? +p.dir : (S.sort === 'rank' || S.sort === 'name' ? 1 : -1); }
-  function boardHash() { var ps = []; if (S.q) ps.push('q=' + encodeURIComponent(S.q)); var cs = Object.keys(S.cats); if (cs.length) ps.push('cat=' + encodeURIComponent(cs.join(','))); if (S.source !== 'all') ps.push('source=' + S.source); if (S.mom !== 'all') ps.push('mom=' + S.mom); if (S.tvl) ps.push('tvl=' + S.tvl); if (S.sort !== 'rank') ps.push('sort=' + S.sort + (S.dir ? '&dir=' + S.dir : '')); return '#/board' + (ps.length ? '?' + ps.join('&') : ''); }
+  function applyP(p) { S.q = p.q || ''; S.cats = {}; if (p.cat) p.cat.split(',').forEach(function (c) { if (c) S.cats[c] = 1; }); S.source = p.source || 'all'; S.mom = p.mom || 'all'; S.tvl = p.tvl ? +p.tvl : 0; S.sort = p.sort || 'imp'; S.dir = p.dir ? +p.dir : (S.sort === 'rank' || S.sort === 'name' || S.sort === 'cat' ? 1 : -1); }
+  function boardHash() { var ps = []; if (S.q) ps.push('q=' + encodeURIComponent(S.q)); var cs = Object.keys(S.cats); if (cs.length) ps.push('cat=' + encodeURIComponent(cs.join(','))); if (S.source !== 'all') ps.push('source=' + S.source); if (S.mom !== 'all') ps.push('mom=' + S.mom); if (S.tvl) ps.push('tvl=' + S.tvl); if (S.sort !== 'imp') ps.push('sort=' + S.sort + (S.dir ? '&dir=' + S.dir : '')); return '#/board' + (ps.length ? '?' + ps.join('&') : ''); }
   function syncHash() { try { history.replaceState(null, '', boardHash()); } catch (e) {} }
 
   function mast() {
@@ -38,19 +38,17 @@
     return h('header', { class: 'mast' }, h('div', { class: 'mast-in' },
       h('div', { class: 'kicker', text: 'LAUNCH LEDGER \u00b7 DefiLlama sealed snapshot \u00b7 as_of ' + D.as_of }),
       h('h1', { text: 'Token Launch Radar' }),
-      h('div', { class: 'stats', html: '<b>' + c.scanned + '</b> scanned \u00b7 <b>' + c.live + '</b> live tokens kept as comps \u00b7 <b>' + c.wrappers + '</b> wrappers excluded \u00b7 <span class="o"><b>' + c.ranked + '</b> pre-token ranked</span> \u00b7 <b>' + c.watchlist + '</b> watchlist @ ' + usd(D.floor) + ' floor' }),
-      h('div', { class: 'how', text: c.scanned + ' scanned \u2192 live tokens kept as comps \u2192 wrappers excluded \u2192 ' + c.ranked + ' pre-token ranked by TVL \u00d7 category multiple \u00d7 momentum \u00d7 patience' })
+      h('div', { class: 'stats', html: '<b>' + c.scanned + '</b> scanned \u00b7 <b>' + c.live + '</b> live tokens kept as comps \u00b7 <b>' + c.wrappers + '</b> wrappers excluded \u00b7 <span class="o"><b>' + c.ranked + '</b> pre-token ranked</span> \u00b7 <b>' + c.watchlist + '</b> watchlist @ ' + usd(D.floor) + ' floor' })
     ));
   }
   function strip() {
     var chips = h('div', { class: 'mchips' });
-    D.cats.slice(0, 14).forEach(function (c) {
-      chips.appendChild(h('span', { class: 'mchip', html: '<b>' + esc(c[0].toUpperCase()) + '</b> ' + c[1].toFixed(2) + '\u00d7 <span class="t">n' + c[2] + '\u00b7' + c[3] + '</span>' }));
-    });
+    D.cats.forEach(function (c) { chips.appendChild(h('span', { class: 'mchip', html: '<b>' + esc(c[0].toUpperCase()) + '</b> ' + c[1].toFixed(2) + '\u00d7 <span class="t">n' + c[2] + '\u00b7' + c[3] + '</span>' })); });
+    var det = h('details', { class: 'calpop' }, h('summary', {}, 'Calibration \u00b7 category multiples (\u00d7 \u00b7 n \u00b7 source)'), chips);
     return h('div', { class: 'strip' }, h('div', { class: 'strip-in' },
-      h('div', { class: 'formula', html: 'implied = <b>TVL</b> \u00d7 category multiple \u00d7 momentum \u00d7 patience' }),
-      chips,
-      h('div', { class: 'calib', text: 'Calibration: ' + D.model.n_live + ' live tokens \u00b7 global median ' + D.model.m_global.toFixed(2) + '\u00d7 \u00b7 floor ' + usd(D.floor) })
+      h('div', { class: 'formula', html: 'implied = <b>TVL</b> \u00d7 multiple \u00d7 <b>momentum</b> \u00d7 <b>patience</b>' }),
+      h('div', { class: 'calib', text: D.model.n_live + ' live-token comparables \u00b7 ' + D.model.m_global.toFixed(2) + '\u00d7 global median' }),
+      det
     ));
   }
 
@@ -102,6 +100,7 @@
     var clear = h('button', { class: 'clear', text: 'Clear all', onclick: function () { S.q = ''; S.cats = {}; S.source = 'all'; S.mom = 'all'; S.tvl = 0; S.sort = 'rank'; S.dir = 1; search.value = ''; srcSeg.set('all'); momSeg.set('all'); tvlSel.value = '0'; refreshChips(); syncHash(); paint(); renderActive(); } });
     var bar = h('div', { class: 'bar' }, h('div', { class: 'search' }, search), srcSeg.el, momSeg.el, catWrap, tvlSel, count, clear);
     app.appendChild(bar);
+    var cov = h('div', { class: 'coverage' }); app.appendChild(cov);
     var active = h('div', { class: 'activef' }); app.appendChild(active);
 
     // table
@@ -111,7 +110,7 @@
       thead.innerHTML = '';
       var tr = h('tr');
       cols.forEach(function (c) {
-        var th = h('th', { class: (c[2] === 'l' ? 'l ' : '') + (S.sort === c[1] ? 'sorted' : ''), onclick: function () { if (S.sort === c[1]) S.dir = -S.dir; else { S.sort = c[1]; S.dir = c[1] === 'rank' || c[1] === 'name' || c[1] === 'cat' ? 1 : -1; } syncHash(); buildHead(); paint(); } }, c[0]);
+        var th = h('th', { class: (c[2] === 'l' ? 'l ' : '') + (S.sort === c[1] ? 'sorted' : ''), onclick: function () { if (S.sort === c[1]) S.dir = -S.dir; else { S.sort = c[1]; S.dir = c[1] === 'rank' || c[1] === 'name' || c[1] === 'cat' ? 1 : -1; } syncHash(); buildHead(); paint(); } }, c[0] + (S.sort === c[1] ? (S.dir > 0 ? ' \u2191' : ' \u2193') : ''));
         tr.appendChild(th);
       });
       thead.appendChild(tr);
@@ -121,15 +120,6 @@
 
     // rail
     var rail = h('div', { class: 'rail' });
-    var bars = h('div', { class: 'bars' });
-    function paintBars(list) {
-      bars.innerHTML = '';
-      var top = list.slice().sort(function (a, b) { return b.implied_value_usd - a.implied_value_usd; }).slice(0, 10);
-      if (!top.length) { bars.appendChild(h('div', { class: 'bt', text: 'No rows match.' })); return; }
-      var maxImp = top[0].implied_value_usd || 1;
-      top.forEach(function (r) { bars.appendChild(h('div', { class: 'barrow' }, h('span', { class: 'bt', text: '#' + r.rank + ' ' + r.name }), h('span', { class: 'bv', text: usd(r.implied_value_usd) }), h('div', { class: 'bartrack' }, h('span', { style: 'width:' + (r.implied_value_usd / maxImp * 100).toFixed(1) + '%' })))); });
-    }
-    rail.appendChild(h('div', { class: 'railsec' }, h('h2', { text: 'Top implied value' }), bars));
     var catMini = h('table', { class: 'catmini' });
     top.forEach(function (c) { catMini.appendChild(h('tr', {}, h('td', { text: c }), h('td', { text: String(counts[c]) }))); });
     rail.appendChild(h('div', { class: 'railsec' }, h('h2', { text: 'By category' }), catMini));
@@ -143,7 +133,7 @@
     tw.addEventListener('click', function (e) { var tr = e.target.closest ? e.target.closest('tr') : null; if (tr && tr.getAttribute('data-slug')) location.hash = '#/p/' + tr.getAttribute('data-slug'); });
 
     function paint() {
-      var rows = filtered(); tbody.innerHTML = ''; paintBars(rows);
+      var rows = filtered(); tbody.innerHTML = ''; cov.innerHTML = S.source === 'watch' ? ('<b>' + rows.length + ' / ' + D.counts.watchlist + '</b> snapshot watchlist protocols matched') : '';
       count.innerHTML = 'Showing <b>' + rows.length + '</b> of <b>' + D.counts.ranked + '</b>';
       if (!rows.length) { tbody.appendChild(h('tr', {}, h('td', { class: 'empty', colspan: '8', text: 'No protocol matches these filters.' }))); return; }
       var fr = document.createDocumentFragment();
@@ -195,11 +185,13 @@
     ));
     var chip = catChip(r.category || 'Uncategorised');
     var mm = r.multiple, mom = momentum(r.change_7d), pat = patience(r.age_days), imp = r.implied_value_usd;
-    var catMedImp = Math.round(r.tvl_usd * (chip ? chip[1] : D.model.m_global) * mom * pat);
+    var catRawMult = chip ? (r.comp_n > 0 ? chip[4] : r.parent_m) : D.model.m_global;
+    var catMedImp = Math.round(r.tvl_usd * catRawMult * mom * pat);
     // receipt
     var rec = h('div', { class: 'receipt' });
     rec.appendChild(rline('TVL (snapshot)', usd(r.tvl_usd)));
     rec.appendChild(rline('\u00d7 multiple ' + mm.toFixed(2) + '\u00d7', r.category + ', n=' + r.comp_n + ', ' + r.mult_source));
+    if (chip) rec.appendChild(h('div', { class: 'rnote', html: (r.comp_n >= 3 ? 'category comp median <b>' + chip[4].toFixed(2) + '\u00d7</b> (n=' + r.comp_n + '), full weight \u2192 effective <b>' + mm.toFixed(2) + '\u00d7</b>' : 'category comp median <b>' + chip[4].toFixed(2) + '\u00d7</b> (n=' + r.comp_n + ') shrunk weight w=' + r.w.toFixed(2) + ' toward parent <b>' + r.parent_m.toFixed(2) + '\u00d7</b> \u2192 effective <b>' + mm.toFixed(2) + '\u00d7</b>') }));
     rec.appendChild(rline('\u00d7 momentum ' + mom.toFixed(2) + '\u00d7', pct(r.change_7d) + ' 7d, clamped'));
     rec.appendChild(rline('\u00d7 patience ' + pat.toFixed(2) + '\u00d7', ageF(r.age_days, r.age_est) + ' no token'));
     rec.appendChild(h('div', { class: 'rline imp' }, h('span', { class: 'k', text: 'IMPLIED LAUNCH VALUE' }), h('span', { class: 'lead' }), h('span', { class: 'v', text: usd(imp) })));
@@ -208,7 +200,7 @@
     // three-bar comparison
     var maxv = Math.max(r.tvl_usd, imp, catMedImp);
     var bars = h('div', { class: 'bars3' },
-      b3('TVL', r.tvl_usd, 'tv', maxv), b3('Implied value', imp, 'im', maxv), b3('Category median implied', catMedImp, 'cm', maxv)
+      b3('TVL', r.tvl_usd, 'tv', maxv), b3('Implied value', imp, 'im', maxv), b3('Category-median multiple (' + catRawMult.toFixed(2) + '\u00d7, n=' + (chip ? chip[2] : 0) + ')', catMedImp, 'cm', maxv)
     );
     d.appendChild(h('div', { class: 'dgrid' },
       h('div', { class: 'sec' }, h('h2', { text: 'Value receipt \u2014 the derivation' }), rec),

@@ -83,6 +83,7 @@ export interface RowData {
   multiple: number;
   mult_source: 'CAT' | 'CHN' | 'GLB';
   comp_n: number;
+  parent_m: number;
   momentum: number;
   patience: number;
   token_status: 'pre-token' | 'live';
@@ -93,6 +94,9 @@ export interface CalibChip {
   m: number;
   n: number;
   src: 'CAT' | 'CHN' | 'GLB';
+  raw: number;
+  parent: number;
+  w: number;
 }
 export interface Analysis {
   rows: RowData[];
@@ -163,17 +167,17 @@ function calibrate(snapshot: Snapshot, model: ModelConstants) {
 }
 
 /** The category multiple a pre-token protocol earns, its source tag, and the comp count behind it. */
-function categoryMultiple(p: SnapshotProtocol, cal: ReturnType<typeof calibrate>, model: ModelConstants): { m: number; src: 'CAT' | 'CHN' | 'GLB'; n: number } {
+function categoryMultiple(p: SnapshotProtocol, cal: ReturnType<typeof calibrate>, model: ModelConstants): { m: number; src: 'CAT' | 'CHN' | 'GLB'; n: number; parent: number; w: number } {
   const comps = cal.byCat.get(p.category ?? 'Uncategorised') ?? [];
   const n = comps.length;
   const parentChain = cal.chainMedian(primaryChain(p));
   const parent = parentChain !== null ? parentChain : cal.global;
-  if (n >= model.cat_shrink_k) return { m: clamp(median(comps), model.mult_floor, model.mult_cap), src: 'CAT', n };
+  if (n >= model.cat_shrink_k) return { m: clamp(median(comps), model.mult_floor, model.mult_cap), src: 'CAT', n, parent, w: 1 };
   if (n >= 1) {
     const w = n / (n + model.cat_shrink_k);
-    return { m: clamp(w * median(comps) + (1 - w) * parent, model.mult_floor, model.mult_cap), src: 'CAT', n };
+    return { m: clamp(w * median(comps) + (1 - w) * parent, model.mult_floor, model.mult_cap), src: 'CAT', n, parent, w };
   }
-  return { m: clamp(parent, model.mult_floor, model.mult_cap), src: parentChain !== null ? 'CHN' : 'GLB', n: 0 };
+  return { m: clamp(parent, model.mult_floor, model.mult_cap), src: parentChain !== null ? 'CHN' : 'GLB', n: 0, parent, w: 0 };
 }
 
 /** Median age for a category, for the two protocols whose listed_at is null. */
@@ -237,6 +241,7 @@ export function buildAnalysis(snapshot: Snapshot, model: ModelConstants = MODEL)
       multiple: round4(mult.m),
       mult_source: mult.src,
       comp_n: mult.n,
+      parent_m: round4(mult.parent),
       momentum: round4(momentum),
       patience: round4(patience),
       token_status: preToken ? 'pre-token' : 'live',
@@ -246,12 +251,26 @@ export function buildAnalysis(snapshot: Snapshot, model: ModelConstants = MODEL)
   rows.sort((a, b) => b.implied_value_usd - a.implied_value_usd || b.tvl_usd - a.tvl_usd || (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0));
   rows.forEach((r, i) => { r.rank = i + 1; });
 
-  // Calibration chips: representative multiple per category actually used on the board.
+  // Calibration chips: per category, the raw comp median, the parent it shrinks toward, the weight, and the
+  // effective multiple — so the detail receipt can show exactly how n=1 became the multiple it used.
   const byCatRows = new Map<string, RowData[]>();
   for (const r of rows) { const c = r.category ?? 'Uncategorised'; if (!byCatRows.has(c)) byCatRows.set(c, []); byCatRows.get(c)!.push(r); }
-  const chips: CalibChip[] = [...byCatRows.entries()].map(([c, rs]) => ({ c, m: round4(median(rs.map((r) => r.multiple))), n: rs[0]!.comp_n, src: rs[0]!.mult_source })).sort((a, b) => b.n - a.n || (a.c < b.c ? -1 : 1));
+  const repByCat = new Map<string, SnapshotProtocol>();
+  for (const p of chosen.values()) { const c = p.category ?? 'Uncategorised'; if (!repByCat.has(c)) repByCat.set(c, p); }
+  const chipFor = (c: string): CalibChip => {
+    const p = repByCat.get(c);
+    const comps = cal.byCat.get(c) ?? [];
+    const n = comps.length;
+    const parentChain = p ? cal.chainMedian(primaryChain(p)) : null;
+    const parent = parentChain !== null ? parentChain : cal.global;
+    const raw = n > 0 ? median(comps) : 0;
+    const w = n >= model.cat_shrink_k ? 1 : n > 0 ? n / (n + model.cat_shrink_k) : 0;
+    const m = n >= model.cat_shrink_k ? raw : n >= 1 ? w * raw + (1 - w) * parent : parent;
+    return { c, m: round4(clamp(m, model.mult_floor, model.mult_cap)), n, src: n > 0 ? 'CAT' : parentChain !== null ? 'CHN' : 'GLB', raw: round4(raw), parent: round4(parent), w: round4(w) };
+  };
+  const chips: CalibChip[] = [...byCatRows.keys()].map(chipFor).sort((a, b) => b.n - a.n || (a.c < b.c ? -1 : 1));
 
-  const comps = cal.mcapSorted.slice(0, 30).map((p): [string, string, number, number, number, string] => [p.name, p.category ?? 'Uncategorised', p.tvl_usd, p.mcap_usd as number, round4(cal.multOf(p)), primaryChain(p)]);
+  const comps = cal.mcapSorted.slice(0, 6).map((p): [string, string, number, number, number, string] => [p.name, p.category ?? 'Uncategorised', p.tvl_usd, p.mcap_usd as number, round4(cal.multOf(p)), primaryChain(p)]);
   const wrappers = snapshot.protocols.filter((p) => isPreToken(p) && isWrapper(p)).length;
 
   return {
