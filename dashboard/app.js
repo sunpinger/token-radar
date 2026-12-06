@@ -122,8 +122,13 @@
     // rail
     var rail = h('div', { class: 'rail' });
     var bars = h('div', { class: 'bars' });
-    var top10 = ROWS.slice(0, 10), maxImp = top10[0] ? top10[0].implied_value_usd : 1;
-    top10.forEach(function (r) { bars.appendChild(h('div', { class: 'barrow' }, h('span', { class: 'bt', text: '#' + r.rank + ' ' + r.name }), h('span', { class: 'bv', text: usd(r.implied_value_usd) }), h('div', { class: 'bartrack' }, h('span', { style: 'width:' + (r.implied_value_usd / maxImp * 100).toFixed(1) + '%' })))); });
+    function paintBars(list) {
+      bars.innerHTML = '';
+      var top = list.slice().sort(function (a, b) { return b.implied_value_usd - a.implied_value_usd; }).slice(0, 10);
+      if (!top.length) { bars.appendChild(h('div', { class: 'bt', text: 'No rows match.' })); return; }
+      var maxImp = top[0].implied_value_usd || 1;
+      top.forEach(function (r) { bars.appendChild(h('div', { class: 'barrow' }, h('span', { class: 'bt', text: '#' + r.rank + ' ' + r.name }), h('span', { class: 'bv', text: usd(r.implied_value_usd) }), h('div', { class: 'bartrack' }, h('span', { style: 'width:' + (r.implied_value_usd / maxImp * 100).toFixed(1) + '%' })))); });
+    }
     rail.appendChild(h('div', { class: 'railsec' }, h('h2', { text: 'Top implied value' }), bars));
     var catMini = h('table', { class: 'catmini' });
     top.forEach(function (c) { catMini.appendChild(h('tr', {}, h('td', { text: c }), h('td', { text: String(counts[c]) }))); });
@@ -138,7 +143,7 @@
     tw.addEventListener('click', function (e) { var tr = e.target.closest ? e.target.closest('tr') : null; if (tr && tr.getAttribute('data-slug')) location.hash = '#/p/' + tr.getAttribute('data-slug'); });
 
     function paint() {
-      var rows = filtered(); tbody.innerHTML = '';
+      var rows = filtered(); tbody.innerHTML = ''; paintBars(rows);
       count.innerHTML = 'Showing <b>' + rows.length + '</b> of <b>' + D.counts.ranked + '</b>';
       if (!rows.length) { tbody.appendChild(h('tr', {}, h('td', { class: 'empty', colspan: '8', text: 'No protocol matches these filters.' }))); return; }
       var fr = document.createDocumentFragment();

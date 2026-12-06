@@ -208,7 +208,7 @@ export function buildAnalysis(snapshot: Snapshot, model: ModelConstants = MODEL)
       .sort((a, b) => b.tvl_usd - a.tvl_usd || (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0))
       .slice(0, EARLY_ROWS);
   let early = pickEarly(EARLY_TVL_MIN);
-  if (early.length < 60) early = pickEarly(EARLY_TVL_MIN_FLOOR);
+  if (early.length < EARLY_ROWS) early = pickEarly(EARLY_TVL_MIN_FLOOR);
   for (const p of early) chosen.set(p.slug, p);
 
   const rows: RowData[] = [...chosen.values()].map((p) => {
