@@ -37,7 +37,8 @@
     return h('header', { class: 'mast' }, h('div', { class: 'mast-in' },
       h('div', { class: 'kicker', text: 'LAUNCH LEDGER \u00b7 DefiLlama sealed snapshot \u00b7 as_of ' + D.as_of }),
       h('h1', { text: 'Token Launch Radar' }),
-      h('div', { class: 'stats', html: '<b>' + c.scanned + '/' + c.scanned + '</b> protocols assigned \u00b7 0 duplicate \u00b7 0 unassigned \u00b7 <span class="o"><b>' + c.ranked + '</b> ranked</span> (<b>' + c.watchlist + '</b> watchlist) \u00b7 <b>' + c.live + '</b> live comps \u00b7 <b>' + c.wrappers + '</b> wrappers \u00b7 <button class="ledgerbtn" id="openLedger">protocol ledger \u25b8</button>' })
+      h('div', { class: 'covline', html: '<b>' + c.ranked + '</b> pre-token ranked \u00b7 <span class="top40"><b>' + c.watchlist + '/' + c.watchlist + '</b> watchlist</span> \u00b7 <b>' + (c.ranked - c.watchlist) + '</b> additional \u00b7 <b>' + c.live + '</b> live-token comps' }),
+      h('div', { class: 'statssmall', html: '<b>' + c.scanned + '/' + c.scanned + '</b> protocols assigned \u00b7 0 duplicate \u00b7 0 unassigned \u00b7 <button class="ledgerbtn" id="openLedger">protocol ledger \u25b8</button>' })
     ));
   }
   function evidence() {
@@ -95,7 +96,7 @@
     var cov = h('div', { class: 'coverage' }); app.appendChild(cov);
 
     var thead = h('thead'), tbody = h('tbody');
-    var cols = [['#', 'rank', ''], ['Protocol', 'name', 'l'], ['TVL', 'tvl', ''], ['7D', 'chg', ''], ['No-token', 'age', ''], ['Odds', 'odds', ''], ['If launches', 'ifLaunch', ''], ['Implied', 'implied', ''], ['Verdict', 'verdict', ''], ['Net', 'net', ''], ['Net/hr', 'netHour', '']];
+    var cols = [['#', 'rank', ''], ['Protocol', 'name', 'l'], ['TVL', 'tvl', ''], ['7D TVL \u0394', 'chg', ''], ['Days no token', 'age', ''], ['Odds', 'odds', ''], ['If launches', 'ifLaunch', ''], ['Implied', 'implied', ''], ['Verdict', 'verdict', ''], ['Net / hr', 'net', '']];
     function buildHead() { thead.innerHTML = ''; var tr = h('tr'); cols.forEach(function (c) { tr.appendChild(h('th', { class: (c[2] === 'l' ? 'l ' : '') + (S.sort === c[1] ? 'sorted' : ''), onclick: function () { if (S.sort === c[1]) S.dir = -S.dir; else { S.sort = c[1]; S.dir = c[1] === 'rank' || c[1] === 'name' || c[1] === 'cat' ? 1 : -1; } syncHash(); buildHead(); paint(); } }, c[0] + (S.sort === c[1] ? (S.dir > 0 ? ' \u2191' : ' \u2193') : ''))); }); thead.appendChild(tr); }
     buildHead();
     var table = h('table', { class: 'ledger' }, thead, tbody);
@@ -110,7 +111,7 @@
       cov.innerHTML = S.source === 'watch' ? ('<b>' + rows.length + ' / ' + D.counts.watchlist + '</b> snapshot watchlist protocols matched') : '';
       count.innerHTML = '<b>' + rows.length + '</b> of ' + D.counts.ranked + ' ranked';
       var fr = document.createDocumentFragment();
-      if (!rows.length) { tbody.appendChild(h('tr', {}, h('td', { class: 'empty', colspan: '11', text: 'No protocol matches these filters.' }))); return; }
+      if (!rows.length) { tbody.appendChild(h('tr', {}, h('td', { class: 'empty', colspan: '10', text: 'No protocol matches these filters.' }))); return; }
       rows.forEach(function (r) {
         var cls = r.change_7d === null ? 'fl' : r.change_7d > 0 ? 'pos' : r.change_7d < 0 ? 'neg' : 'fl';
         var arrow = r.change_7d === null ? '' : r.change_7d > 0 ? '\u25b2 ' : r.change_7d < 0 ? '\u25bc ' : '';
@@ -124,8 +125,7 @@
           h('td', {}, h('span', { class: 'money', text: usd(r.if_launch_usd) })),
           h('td', {}, h('span', { class: 'imp', text: usd(r.implied_value_usd) })),
           h('td', {}, h('span', { class: 'vpill ' + VDN[r.vd].toLowerCase(), text: VDN[r.vd] })),
-          h('td', {}, h('span', { class: 'mono ' + (r.net > 0 ? 'pos' : 'neg'), text: usd(r.net) })),
-          h('td', {}, h('span', { class: 'mono ' + (r.net_hour > 0 ? 'pos' : 'neg'), text: usd(r.net_hour) }))
+          h('td', {}, h('div', { class: 'nethr' }, h('span', { class: 'mono ' + (r.net > 0 ? 'pos' : 'neg'), text: usd(r.net) }), h('span', { class: 'nh2 ' + (r.net_hour > 0 ? 'pos' : 'neg'), text: usd(r.net_hour) + '/hr' })))
         ));
       });
       tbody.appendChild(fr);
@@ -141,7 +141,8 @@
     var overlay = h('div', { class: 'modal', onclick: function (e) { if (e.target === overlay) overlay.remove(); } });
     var card = h('div', { class: 'modalcard' });
     card.appendChild(h('div', { class: 'modhead' }, h('h2', { text: 'Protocol ledger \u2014 758/758 assigned, 0 duplicate, 0 unassigned' }), h('button', { class: 'clear', text: 'close \u2715', onclick: function () { overlay.remove(); } })));
-    card.appendChild(h('p', { class: 'modnote', html: 'Every snapshot ID has one disposition below; the groups sum to ' + D.counts.scanned + '. <b>' + D.counts.ranked + '</b> are ranked (' + D.counts.watchlist + ' watchlist by raw slug match + ' + (D.counts.ranked - D.counts.watchlist) + ' early-stage). Other boards that show ~198 also count versioned pools or exchange products; we list each such group with its reason instead of silently including it.' }));
+    var offN = 0, verN = 0; D.disp.forEach(function (g) { if (g.k === 'pretoken_other') offN = g.n; if (g.k === 'versioned') verN = g.n; });
+    card.appendChild(h('p', { class: 'modnote', html: 'Every snapshot ID has one exclusive disposition below; the groups sum to <b>' + D.counts.scanned + '</b>. <b>' + D.counts.ranked + '</b> are ranked (' + D.counts.watchlist + ' watchlist, matched by raw slug, + ' + (D.counts.ranked - D.counts.watchlist) + ' early-stage). The other ' + (D.counts.scanned - D.counts.ranked) + ' are listed and not ranked: ' + offN + ' off-list pre-token protocols sit above the $50M floor off the watchlist (a wrapped/staked relation the snapshot does not state) and ' + verN + ' versioned pools — a board showing ~198 may rank those, which we exclude to keep wrapped/versioned products out.' }));
     D.disp.forEach(function (g) {
       card.appendChild(h('div', { class: 'dispgroup' }, h('div', { class: 'disphead' }, h('b', { text: g.n }), ' \u00b7 ', h('span', { class: 'dlabel', text: g.label }), ' \u2014 ', h('span', { class: 'dreason', text: g.reason })),
         h('div', { class: 'dispitems', text: g.items.slice(0, 24).join(', ') + (g.items.length > 24 ? ' \u2026 +' + (g.items.length - 24) + ' more' : '') })));
@@ -162,35 +163,41 @@
     ));
     var f = D.fit, o = D.odds;
     var logT = Math.log(Math.max(r.tvl_usd, 1)) / Math.LN10;
-    var logMult = f.a + f.b * logT + r.cat_effect;
     var momTerm = o.coef[2] * (Math.max(-50, Math.min(50, r.change_7d || 0)) / 50);
     var ageTerm = o.coef[3] * (Math.min(r.age_days || 0, 1095) / 1095);
+    var oddsPct = r.odds * 100;
     var rec = h('div', { class: 'receipt' });
     rec.appendChild(rline('TVL (snapshot)', usd(r.tvl_usd)));
     rec.appendChild(h('div', { class: 'rline' }, h('span', { class: 'k' }, '\u00d7 fitted multiple'), h('span', { class: 'lead' }), h('span', { class: 'v', text: r.multiple.toFixed(4) + '\u00d7' })));
-    rec.appendChild(h('div', { class: 'rnote', html: 'size curve: exp(a + b\u00b7log10 TVL + category effect) = exp(' + f.a.toFixed(2) + ' + ' + f.b.toFixed(2) + '\u00b7' + logT.toFixed(2) + ' + ' + r.cat_effect.toFixed(2) + ') \u00b7 category has n=' + r.comp_n + ' live comps' }));
-    rec.appendChild(rline('= If it launches', usd(r.if_launch_usd)));
-    rec.appendChild(h('div', { class: 'rline' }, h('span', { class: 'k' }, '\u00d7 launch odds'), h('span', { class: 'lead' }), h('span', { class: 'v', text: (r.odds * 100).toFixed(0) + '%' })));
-    rec.appendChild(h('div', { class: 'rnote', html: 'logistic: intercept ' + o.coef[0].toFixed(2) + ' \u00b7 logTVL ' + o.coef[1].toFixed(2) + '\u00b7' + ((logT - 8) / 2).toFixed(2) + ' + 7d ' + (momTerm >= 0 ? '+' : '') + momTerm.toFixed(2) + ' + age ' + ageTerm.toFixed(2) + ' \u00b7 Brier ' + o.brier.toFixed(3) }));
+    rec.appendChild(h('div', { class: 'rnote', html: 'size curve: exp(a + b\u00b7log10 TVL + category effect) = exp(' + f.a.toFixed(2) + ' + ' + f.b.toFixed(2) + '\u00b7' + logT.toFixed(2) + ' + ' + r.cat_effect.toFixed(2) + ') \u00b7 category n=' + r.comp_n + ' live comps' }));
+    rec.appendChild(h('div', { class: 'rline' }, h('span', { class: 'k' }, '= If it launches'), h('span', { class: 'lead' }), h('span', { class: 'v', text: usd(r.if_launch_usd) })));
+    rec.appendChild(h('div', { class: 'rline' }, h('span', { class: 'k' }, '\u00d7 launch odds'), h('span', { class: 'lead' }), h('span', { class: 'v', text: oddsPct.toFixed(2) + '%' })));
+    rec.appendChild(h('div', { class: 'rnote', html: 'logistic: intercept ' + o.coef[0].toFixed(2) + ' + logTVL ' + o.coef[1].toFixed(2) + '\u00d7' + ((logT - 8) / 2).toFixed(2) + ' + 7d ' + (momTerm >= 0 ? '+' : '') + momTerm.toFixed(2) + ' + age ' + ageTerm.toFixed(2) + ' \u00b7 Brier ' + o.brier.toFixed(3) }));
     rec.appendChild(h('div', { class: 'rline imp' }, h('span', { class: 'k', text: 'IMPLIED VALUE' }), h('span', { class: 'lead' }), h('span', { class: 'v', text: usd(r.implied_value_usd) })));
-    var gMult = Math.exp(f.a + f.b * logT) ; var impIfGlobal = Math.round(r.tvl_usd * Math.max(0.02, Math.min(20, gMult)) * r.odds); var impAtBase = Math.round(r.if_launch_usd * o.base_rate);
-    rec.appendChild(h('div', { class: 'sens', text: 'Sensitivity: multiple at global median \u00d7' + f.m_global.toFixed(2) + ' \u2192 ' + usd(Math.round(r.tvl_usd * f.m_global * r.odds)) + ' \u00b7 odds at base rate ' + o.base_rate.toFixed(2) + ' \u2192 ' + usd(impAtBase) + ' \u00b7 if-launch at no size effect \u2192 ' + usd(impIfGlobal) }));
+    rec.appendChild(h('div', { class: 'equation', text: 'If launches ' + usd(r.if_launch_usd) + ' \u00d7 launch odds ' + oddsPct.toFixed(2) + '% = ' + usd(r.implied_value_usd) }));
+    var inputs = h('table', { class: 'inputs' }, h('tbody', {},
+      irow('TVL (snapshot)', usd(r.tvl_usd), 'sets the fitted multiple on the size curve'),
+      irow('7-day TVL change', pct(r.change_7d), 'nudges the launch odds'),
+      irow('Days without token', ageF(r.age_days, r.age_est), 'lifts the launch odds; saturates at 3y')));
+    var sens = h('div', { class: 'sens', text: 'Sensitivity: multiple at global median \u00d7' + f.m_global.toFixed(2) + ' \u2192 ' + usd(Math.round(r.tvl_usd * f.m_global * r.odds)) + ' \u00b7 odds at base rate ' + o.base_rate.toFixed(2) + ' \u2192 ' + usd(Math.round(r.if_launch_usd * o.base_rate)) });
     d.appendChild(h('div', { class: 'dgrid' },
-      h('div', { class: 'sec' }, h('h2', { text: 'Value receipt \u2014 the derivation' }), rec),
-      h('div', { class: 'sec' }, h('h2', { text: 'TVL vs if-launches vs implied' }), bars3(r, Math.max(r.tvl_usd, r.if_launch_usd, r.implied_value_usd)))
+      h('div', { class: 'sec' }, h('h2', { text: 'Value receipt \u2014 the derivation' }), rec, sens),
+      h('div', { class: 'sec' }, h('h2', { text: 'Model inputs (raw snapshot fields)' }), inputs)
     ));
-    // farm economics — pass a row shaped like the CLI's (chains array) so fees/verdict match board.json exactly
     var farmRow = { name: r.name, category: r.category, chains: [r.chain], tvl_usd: r.tvl_usd, if_launch_usd: r.if_launch_usd, implied_value_usd: r.implied_value_usd, odds: r.odds, age_days: r.age_days };
-    var e = F.econ(farmRow);
-    var farmSec = h('div', { class: 'farm' }, h('h2', { class: 'sech2', text: 'Farm verdict \u2014 net of fees and capital cost' }));
-    farmSec.appendChild(h('div', { class: 'tally', html: '<b class="vpill ' + e.verdict.toLowerCase() + '">' + e.verdict + '</b> \u00b7 position ' + usd(e.position) + ' (cap $50k) \u00b7 drop share ' + (e.position / r.tvl_usd * 100).toFixed(3) + '% \u00b7 horizon ' + e.horizon + 'd \u00b7 est. reward ' + usd(e.est) + ' \u2212 fees ' + usd(e.fees) + ' \u2212 capital cost ' + usd(e.capCost) + ' = <b>' + usd(e.net) + '</b> net \u00b7 <b>' + usd(e.net_hour) + '/active hour</b>' }));
-    farmSec.appendChild(h('div', { class: 'econrow', html: 'Break-even drop share <b>' + (Math.min(1, e.break_even_share) * 100).toFixed(2) + '%</b> (you hold ' + (e.position / r.tvl_usd * 100).toFixed(3) + '%) \u00b7 break-even launch odds <b>' + Math.min(1, e.break_even_odds).toFixed(2) + '</b> (model ' + r.odds.toFixed(2) + ') \u00b7 capital cost = 2%\u00d7' + e.horizon + 'd\u00d7position \u00b7 exit: sell 50% at TGE, ~0.3% slippage, vest/stake the rest' }));
-    var ol = h('ol', { class: 'farmsteps' });
-    F.plan(farmRow).forEach(function (s) { var m = s.match(/\((\u2248[^)]*)\)\s*$/); var txt = m ? s.replace(/\s*\([^)]*\)\s*$/, '') : s; var li = h('li', {}, h('span', { class: 'tx', text: txt })); if (m) li.appendChild(h('span', { class: 'chipcost', text: m[1] })); ol.appendChild(li); });
-    farmSec.appendChild(ol); d.appendChild(farmSec);
+    var e = F.econ(farmRow), rows = F.planTable(farmRow);
+    var farmSec = h('div', { class: 'farm' }, h('h2', { class: 'sech2', text: 'Farm plan \u2014 8 steps, net of fees and capital cost' }));
+    farmSec.appendChild(h('div', { class: 'tally', html: '<b class="vpill ' + e.verdict.toLowerCase() + '">' + e.verdict + '</b> \u00b7 position ' + usd(e.position) + ' (cap $50k) \u00b7 drop share ' + (e.position / r.tvl_usd * 100).toFixed(3) + '% \u00b7 horizon ' + e.horizon + 'd \u00b7 est ' + usd(e.est) + ' \u2212 fees ' + usd(e.fees) + ' \u2212 capital cost ' + usd(e.capCost) + ' = <b>' + usd(e.net) + '</b> net \u00b7 <b>' + usd(e.net_hour) + '/h</b>' }));
+    var tb = h('tbody');
+    rows.forEach(function (x) { tb.appendChild(h('tr', {}, h('td', { class: 'l' }, h('b', { text: x.a }), h('span', { class: 'fv', text: ' \u2014 ' + x.v })), h('td', { class: 'mono' }, x.cash), h('td', { class: 'mono' }, x.active), h('td', { class: 'mono' }, x.wait))); });
+    tb.appendChild(h('tr', { class: 'tallyrow' }, h('td', { class: 'l', html: '<b>TALLY</b> \u2014 capital ' + usd(e.position) + ' (recoverable) \u00b7 fees ' + usd(e.fees) + ' \u00b7 capital cost ' + usd(e.capCost) + ' \u00b7 est ' + usd(e.est) + ' \u00b7 net ' + usd(e.net) + ' \u00b7 ' + usd(e.net_hour) + '/h' }), h('td', { class: 'mono' }, usd(e.fees)), h('td', { class: 'mono' }, e.hours + 'h'), h('td', { class: 'mono' }, e.horizon + 'd')));
+    farmSec.appendChild(h('table', { class: 'farmtable' }, h('thead', {}, h('tr', {}, h('th', { class: 'l' }, 'Action / venue'), h('th', {}, 'Cash cost'), h('th', {}, 'Active'), h('th', {}, 'Wait / hold'))), tb));
+    farmSec.appendChild(h('div', { class: 'econrow', html: 'Break-even drop share <b>' + (Math.min(1, e.break_even_share) * 100).toFixed(2) + '%</b> (you hold ' + (e.position / r.tvl_usd * 100).toFixed(3) + '%) \u00b7 break-even launch odds <b>' + Math.min(1, e.break_even_odds).toFixed(2) + '</b> (model ' + r.odds.toFixed(2) + ') \u00b7 capital cost 2%\u00d7' + e.horizon + 'd \u00b7 exit: sell 50% at TGE, ~0.3% slippage, vest/stake the rest' }));
+    d.appendChild(farmSec);
     app.appendChild(d);
     app.appendChild(h('footer', { class: 'foot' }, h('span', { text: 'Launch Ledger \u00b7 model ' + D.v + ' \u00b7 implied value is this radar\u2019s own calibrated fit, not a prediction' }), h('span', { text: 'as_of ' + D.as_of })));
   }
+  function irow(k, v, note) { return h('tr', {}, h('td', { class: 'ik', text: k }), h('td', { class: 'iv', text: v }), h('td', { class: 'in', text: note })); }
   function rline(k, v) { return h('div', { class: 'rline' }, h('span', { class: 'k', text: k }), h('span', { class: 'lead' }), h('span', { class: 'v', text: v })); }
   function bars3(r, maxv) { function bar(lab, val, cls) { return h('div', { class: 'b3' }, h('div', { class: 'lab' }, h('span', { text: lab }), h('b', { text: usd(val) })), h('div', { class: 'tr ' + cls }, h('span', { style: 'width:' + Math.max(2, val / maxv * 100).toFixed(1) + '%' }))); } return h('div', { class: 'bars3' }, bar('TVL', r.tvl_usd, 'tv'), bar('If launches', r.if_launch_usd, 'if'), bar('Implied', r.implied_value_usd, 'im')); }
 

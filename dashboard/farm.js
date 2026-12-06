@@ -73,31 +73,35 @@
   }
 
   var CAP = 50000, HORIZON = 84, CAPCOST = 0.02;
-  // Six concrete steps. One holding period (hold) is chosen once and reused. Cost/time chips are parsed by the page.
-  function plan(row) {
+  // Eight structured steps (Action/Venue, cash cost, active time, wait/hold) + the numbers. One holding period
+  // (HORIZON) is used by both the plan and the verdict, so they never disagree.
+  function planTable(row) {
     var tvl = row.tvl_usd || 0;
     var fdv = row.if_launch_usd || row.implied_value_usd || 1;
     var odds = row.odds == null ? 1 : row.odds;
-    var age = row.age_days === undefined ? null : row.age_days;
     var chain = row.chains && row.chains.length ? row.chains[0] : 'its chain';
     var deposit = depositFor(tvl);
-    var hold = holdDaysFor(age);
     var retro = retroPct(row.category);
     var pool = Math.round(fdv * retro);
     var share = tvl > 0 ? deposit / tvl : 0;
     var est = Math.round(odds * fdv * retro * share);
-    var fees = feesFor(row, deposit, hold);
-    var hours = Math.max(3, Math.round(2 + hold / 30));
+    var fees = feesFor(row, deposit, HORIZON);
+    var hours = Math.max(3, Math.round(2 + HORIZON / 30));
     var wkGas = Math.round(gasOf(chain) * 2);
-    return [
-      'Scenario — a ' + Math.round(retro * 100) + '% retro pool on a ' + usd(fdv) + ' launch-if-it-happens value is about ' + usd(pool) + ' to depositors; a ' + usd(deposit) + ' position is ' + pct(share) + ' of TVL, so expected allocation is ' + usd(est) + ' at the model\u2019s ' + Math.round(odds * 100) + '% launch odds. (≈ $0 · 30 min)',
-      'Get capital there — ' + bridgeLine(chain) + '. (≈ ' + usd(gasOf(chain) * 2) + ' · 20 min)',
-      'Enter the position — ' + core(row.category, row.name, chain, deposit) + ' (≈ ' + usd(gasOf(chain) * 2) + ' gas · 25 min)',
-      'Maintain position — keep it for the full ' + hold + '-day holding period with one qualifying action a week; no published eligibility rule is assumed. (≈ ' + usd(wkGas) + '/wk · 10 min/wk)',
-      'Verify & monitor — watch ' + row.name + '\u2019s token flag on DefiLlama and its official claims page weekly, and keep a transaction log. (≈ $0 · 15 min/wk)',
-      'Exit & tally — at TGE claim and sell ~50% into strength (expect -30% dilution in week one), stake or vest the rest, budget ~0.3% slippage. Tally: capital ' + usd(deposit) + ' (recoverable) · fees ≈ ' + usd(fees) + ' · ≈ ' + hours + 'h active + ' + hold + 'd holding · expected allocation ' + usd(est) + '. (≈ ' + usd(fees) + ' · ' + hold + ' days)'
+    var pct2 = function (x) { var v = x * 100; return (v > 0 && v < 1 ? v.toFixed(2) : v.toFixed(0)) + '%'; };
+    var rows = [
+      { a: 'Size the drop', v: 'a ' + Math.round(retro * 100) + '% retro pool on the ' + usd(fdv) + ' if-launch value is ' + usd(pool) + ' to depositors; a ' + usd(deposit) + ' position is ' + pct(share) + ' of TVL, so est. allocation ' + usd(est) + ' at ' + pct2(odds) + ' launch odds', cash: '$0', active: '30 min', wait: '—' },
+      { a: 'Fund the wallet · ' + chain, v: bridgeLine(chain), cash: usd(gasOf(chain) * 2), active: '20 min', wait: '—' },
+      { a: 'Enter position · ' + chain, v: core(row.category, row.name, chain, deposit), cash: usd(gasOf(chain) * 2) + ' gas', active: '25 min', wait: '—' },
+      { a: 'Qualify / maintain', v: 'one qualifying action a week; no published eligibility rule is assumed', cash: usd(wkGas) + '/wk', active: '10 min/wk', wait: HORIZON + ' d' },
+      { a: 'Hold', v: 'keep the position the full ' + HORIZON + ' days; expected carry offsets the gas', cash: '$0', active: '—', wait: HORIZON + ' d' },
+      { a: 'Monitor', v: 'watch the token flag on DefiLlama and the official claims page weekly; keep a transaction log', cash: '$0', active: '15 min/wk', wait: HORIZON + ' d' },
+      { a: 'Exit', v: 'claim, sell ~50% into strength (−30% dilution wk 1), vest or stake the rest, ~0.3% slippage', cash: usd(Math.round(deposit * 0.003)), active: '1-3 d', wait: '1-3 d' },
+      { a: 'Tally', v: 'cash fees ' + usd(fees) + ' + capital cost + ' + hours + 'h active over ' + HORIZON + ' days; see the verdict line', cash: usd(fees), active: hours + ' h total', wait: HORIZON + ' d' }
     ];
+    return rows;
   }
+  function plan(row) { return planTable(row).map(function (r) { return r.a + ' — ' + r.v + ' (cash ' + r.cash + ' · active ' + r.active + ' · wait ' + r.wait + ')'; }); }
   // Farm verdict from the same numbers: expected allocation net of fees and capital cost, and per active hour.
   function econ(row) {
     var tvl = row.tvl_usd || 0;
@@ -119,6 +123,6 @@
     return { verdict: vd, net: Math.round(net), net_hour: Math.round(netHour), position: Math.round(deposit), fees: Math.round(fees), est: Math.round(est), break_even_share: beShare, break_even_odds: beOdds, capCost: Math.round(capCost), hours: hours, horizon: HORIZON };
   }
 
-  return { plan: plan, econ: econ, depositFor: depositFor, holdDaysFor: holdDaysFor, retroPct: retroPct, feesFor: feesFor, _cls: cls };
+  return { plan: plan, planTable: planTable, econ: econ, depositFor: depositFor, holdDaysFor: holdDaysFor, retroPct: retroPct, feesFor: feesFor, _cls: cls };
 });
 /* END farm.js */
