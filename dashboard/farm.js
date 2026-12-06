@@ -1,0 +1,117 @@
+/* Launch Ledger farm-plan generator — one module, shared by the CLI (main.ts, via require) and the page
+   (as a classic script, window.Farm). Deriving the plan from the same constants in both places is what
+   keeps the page, the screenshot and board.json byte-identical. No protocol names are hardcoded: every
+   number comes from the row (tvl, implied value, age, category, primary chain). UMD so Node and the
+   browser both load it. */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.Farm = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  var RETRO = { dex: 0.08, lend: 0.07, cdp: 0.07, curator: 0.06, restaking: 0.06, chain: 0.05, payments: 0.05, rwa: 0.04 };
+  var FEE_PCT = { dex: 0.01, lend: 0.005, cdp: 0.005, curator: 0.008, restaking: 0.004, chain: 0.006, payments: 0.01, rwa: 0.006 };
+  var FIXED = { dex: 60, lend: 40, cdp: 40, curator: 90, restaking: 20, chain: 400, payments: 30, rwa: 120 };
+  var GAS = { ethereum: 9, arbitrum: 0.4, base: 0.3, optimism: 0.4, polygon: 0.1, solana: 0.02, binance: 0.3, bsc: 0.3, avalanche: 0.4, sui: 0.05, monad: 0.1, tron: 0.6, plazma: 0.1, plasma: 0.1, flare: 0.2, ink: 0.2, bob: 0.2, sonic: 0.2, mantle: 0.2, linea: 0.3, scroll: 0.3, unichain: 0.2, katana: 0.2, berachain: 0.2, stellar: 0.01, algorand: 0.01, noble: 0.05, bittensor: 0.1 };
+
+  function usd(n) {
+    if (n === null || n === undefined || !isFinite(n)) return '—';
+    var a = Math.abs(n);
+    if (a >= 1e12) return '$' + (n / 1e12).toFixed(2) + 'T';
+    if (a >= 1e9) return '$' + (n / 1e9).toFixed(2) + 'B';
+    if (a >= 1e6) return '$' + (n / 1e6).toFixed(1) + 'M';
+    if (a >= 1e3) return '$' + Math.round(n / 1e3) + 'K';
+    return '$' + Math.round(n);
+  }
+  function pct(x) { var v = x * 100; if (v > 0 && v < 0.01) return v.toFixed(4) + '%'; return v.toFixed(2) + '%'; }
+  function round2sig(n) {
+    if (!(n > 0)) return 0;
+    var d = Math.floor(Math.log10(n));
+    var p = Math.pow(10, d - 1);
+    return Math.round(n / p) * p;
+  }
+  function clamp(n, lo, hi) { return Math.min(hi, Math.max(lo, n)); }
+
+  function cls(category) {
+    var c = (category || '').toLowerCase();
+    if (/restak|liquid stak|staking pool|staking/.test(c)) return 'restaking';
+    if (/rwa|real world/.test(c)) return 'rwa';
+    if (/lend/.test(c)) return 'lend';
+    if (/cdp|collateral|stable/.test(c)) return 'cdp';
+    if (/curator|allocator|liquidity manager|risk/.test(c)) return 'curator';
+    if (/chain|payments|payment/.test(c)) return 'chain';
+    if (/dex|yield|farm|basis|leveraged/.test(c)) return 'dex';
+    return 'other';
+  }
+  function retroPct(category) { return RETRO[cls(category)] !== undefined ? RETRO[cls(category)] : 0.06; }
+  function feePct(category) { return FEE_PCT[cls(category)] !== undefined ? FEE_PCT[cls(category)] : 0.008; }
+  function fixedFee(category) { return FIXED[cls(category)] !== undefined ? FIXED[cls(category)] : 80; }
+  function gasOf(chain) { var g = GAS[String(chain || '').toLowerCase()]; return g === undefined ? 2 : g; }
+
+  function depositFor(tvl) { return round2sig(clamp(0.0005 * (tvl || 0), 1000, 50000)); }
+  function holdDaysFor(age) { return Math.round(clamp(30 + (age === null || age === undefined ? 365 : age) / 10, 45, 120)); }
+  function feesFor(row, deposit, hold) {
+    var chain = row.chains && row.chains.length ? row.chains[0] : 'its chain';
+    return Math.round(gasOf(chain) * 14 + feePct(row.category) * deposit * (hold / 365) + fixedFee(row.category));
+  }
+
+  // The category core action and the qualifying condition, in farmer's words. Category-level, never a name.
+  function core(category, name, chain, deposit) {
+    var k = cls(category);
+    var cap = '$' + deposit.toLocaleString('en-US');
+    if (k === 'curator') return 'Deposit ' + cap + ' into ' + name + '\u2019s managed vault/market cohort on ' + chain + '.';
+    if (k === 'rwa') return 'Complete KYC, then subscribe ' + cap + ' to ' + name + '\u2019s allocation window on ' + chain + '.';
+    if (k === 'lend') return 'Supply ' + cap + ' of USDC to ' + name + ' on ' + chain + ', then a borrow loop at \u226440% to compound points.';
+    if (k === 'cdp') return 'Mint the stable against ' + cap + ' of collateral on ' + name + ' (' + chain + ') and keep the debt near 40%.';
+    if (k === 'restaking') return 'Restake ' + cap + ' of ETH/LST into ' + name + '\u2019s operator set on ' + chain + ' and keep the receipt.';
+    if (k === 'chain') return 'Bridge ' + cap + ' onto ' + chain + ' and seed real activity in ' + name + '\u2019s native app (node, channels or relaying).';
+    return 'Provide ' + cap + ' of stable-heavy liquidity to ' + name + '\u2019s deepest pool on ' + chain + ' and hedge the delta.';
+  }
+  function qualify(category, name, hold) {
+    var k = cls(category);
+    if (k === 'curator') return 'Hold at least 90 of the ' + hold + ' days and add a second curated market for tenure.';
+    if (k === 'rwa') return 'Keep through the quarterly window and the transfer-restriction lockup.';
+    if (k === 'lend' || k === 'cdp') return 'Keep the health factor above 1.8 and check it weekly through the hold.';
+    if (k === 'restaking') return 'Note the slashing exposure and the 7-10 day exit queue before you commit.';
+    if (k === 'chain') return 'Keep uptime at or above 99% for the whole ' + hold + '-day hold.';
+    return 'Rebalance about four times across the hold and keep one hedge open on an opposing venue.';
+  }
+  function bridgeLine(chain) {
+    var c = String(chain || '').toLowerCase();
+    if (c === 'solana') return 'Bridge or buy USDC onto Solana (Wormhole/Mayan), about $2';
+    if (c === 'noble') return 'Route USDC over IBC to Noble through its native transfer, about $1';
+    if (c === 'ethereum') return 'Bridge to Ethereum with Across or Relay, about $12';
+    if (c === 'bitcoin' || c === 'bittensor') return 'Acquire the chain\u2019s asset on a CEX and withdraw to a self-custody wallet';
+    return 'Bridge to ' + chain + ' with Across/Relay or the native bridge';
+  }
+
+  // Eight concrete steps, each ending with a cost · time chip the page parses into a suffix.
+  function plan(row) {
+    var tvl = row.tvl_usd || 0;
+    var implied = row.implied_value_usd || 1;
+    var age = row.age_days === undefined ? null : row.age_days;
+    var chain = row.chains && row.chains.length ? row.chains[0] : 'its chain';
+    var deposit = depositFor(tvl);
+    var hold = holdDaysFor(age);
+    var retro = retroPct(row.category);
+    var pool = Math.round(implied * retro);
+    var share = tvl > 0 ? deposit / tvl : 0;
+    var estClaim = Math.round(implied * retro * share);
+    var fees = feesFor(row, deposit, hold);
+    var hours = Math.max(3, Math.round(2 + hold / 30));
+    var wkGas = Math.round(gasOf(chain) * 2);
+    return [
+      'Size the drop: a ' + Math.round(retro * 100) + '% retro pool on a ' + usd(implied) + ' implied launch is about ' + usd(pool) + ' for depositors; a ' + usd(deposit) + ' position is ' + pct(share) + ' of eligible TVL, roughly ' + usd(estClaim) + ' if snapshotted today. (≈ $0 · 30 min)',
+      'Get capital to ' + chain + ': ' + bridgeLine(chain) + '. (≈ ' + usd(gasOf(chain) * 2) + ' · 20 min)',
+      'Enter the position — ' + core(row.category, row.name, chain, deposit) + ' (≈ ' + usd(gasOf(chain) * 2) + ' gas · 25 min)',
+      'Qualify — ' + qualify(row.category, row.name, hold) + ' (≈ $0 · ongoing)',
+      'Hold and maintain — keep the position at least ' + hold + ' days, one qualifying action a week; expected carry offsets the gas. (≈ ' + usd(wkGas) + '/wk · 10 min/wk)',
+      'Monitor — watch ' + row.name + '\u2019s token flag on DefiLlama and its claims page weekly, and claim only from the official link. (≈ $0 · 15 min/wk)',
+      'Exit plan — at TGE claim and sell ~50% into strength (expect -30% dilution in week one), stake or vest the rest; budget ~0.3% exit slippage. (≈ ' + usd(Math.round(deposit * 0.003)) + ' · 1-3 days)',
+      'Tally — capital ' + usd(deposit) + ' (recoverable) · fees ≈ ' + usd(fees) + ' · ≈ ' + hours + 'h active + ' + hold + 'd holding · est. allocation ' + usd(estClaim) + '. (≈ ' + usd(fees) + ' total · ' + hold + ' days)'
+    ];
+  }
+
+  return { plan: plan, depositFor: depositFor, holdDaysFor: holdDaysFor, retroPct: retroPct, feesFor: feesFor, _cls: cls };
+});
+/* END farm.js */
